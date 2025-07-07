@@ -1,0 +1,24 @@
+api:
+  qualys:
+    base_url: "https://api.recruiting.app.silk.security/api/qualys"
+    token: "${QUALYS_TOKEN}"
+    timeout: 30
+    retry_attempts: 3
+  crowdstrike:
+    base_url: "https://api.recruiting.app.silk.security/api/crowdstrike"
+    token: "${CROWDSTRIKE_TOKEN}"
+    timeout: 30
+    retry_attempts: 3
+
+database:
+  url: "sqlite:///./hosts.db"
+  echo: false
+
+pipeline:
+  batch_size: 100
+  deduplication_threshold: 0.8
+  max_hosts_per_request: 1000
+
+visualization:
+  charts_dir: "./charts"
+  auto_generate: true 

@@ -1,0 +1,36 @@
+
+alwaysApply: true
+
+--Use Python 3.10 🐍 and MongoDB. --
+
+
+
+--- Assignment - Within Silk we have built a complex data pipeline. In this exercise we will implement 3 of the most important steps of such a pipeline: 	
+
+1	Data Fetching - You will implement API clients to fetch raw hosts from a third party vendor (Qualys / Crowdstrike). 	
+
+2	Data Normalization - You will implement logic to normalize the hosts (which are in different formats) into a unified format (that you'll define) 	
+
+3	Data Deduping - You will implement logic to determine and merge duplicate hosts 
+
+
+
+
+ We created mock APIs for Qualys and Crowdstrike . Both tools run local agents on worldwide hosts and scan them periodically. The apis we implemented provide you access to the list of scanned hosts and the data about eaqch host.
+ 
+
+
+--- Instructions & Tips:
+ 
+ 1	Build a data pipeline as described above. 	
+ 
+ 2	Ensure the code works and provide a simple readme (~10 lines) to run locally 	
+ 
+ 3	Ensure code quality is of high standard 	
+ a	Use proper typing 	
+ b	Split your code into files / logical components - don't submit a single file 	
+ 
+ 4	Add meaningful visualization of the deduped/merged hosts (post screenshots 📷 in the github page). 
+ Examples Visualizations: 	
+ a	Distribution of host by operating system 	
+ b	Old hosts (last seen more than 30 days ago) vs newly discovered hosts

@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  armis-pipeline:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: development
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../src:/app/src
+      - ../charts:/app/charts
+      - ../config.yaml:/app/config.yaml
+    environment:
+      - ENV=development
+      - QUALYS_TOKEN=${QUALYS_TOKEN:-paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639}
+      - CROWDSTRIKE_TOKEN=${CROWDSTRIKE_TOKEN:-paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Optional: Add a database service for future use
+  # postgres:
+  #   image: postgres:13
+  #   environment:
+  #     POSTGRES_DB: armis
+  #     POSTGRES_USER: armis
+  #     POSTGRES_PASSWORD: armis123
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   ports:
+  #     - "5432:5432"
+
+# volumes:
+#   postgres_data: 

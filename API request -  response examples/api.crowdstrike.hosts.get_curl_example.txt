@@ -1,0 +1,5 @@
+curl -X 'POST' \
+  'https://api.recruiting.app.silk.security/api/qualys/hosts/get?skip=0&limit=2' \
+  -H 'accept: application/json' \
+  -H 'token: paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639' \
+  -d ''
