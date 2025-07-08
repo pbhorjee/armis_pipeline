@@ -16,6 +16,8 @@ services:
       - ENV=development
       - QUALYS_TOKEN=${QUALYS_TOKEN:-paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639}
       - CROWDSTRIKE_TOKEN=${CROWDSTRIKE_TOKEN:-paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639}
+    depends_on:
+      - mongodb
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/status"]
@@ -24,17 +26,21 @@ services:
       retries: 3
       start_period: 40s
 
-  # Optional: Add a database service for future use
-  # postgres:
-  #   image: postgres:13
-  #   environment:
-  #     POSTGRES_DB: armis
-  #     POSTGRES_USER: armis
-  #     POSTGRES_PASSWORD: armis123
-  #   volumes:
-  #     - postgres_data:/var/lib/postgresql/data
-  #   ports:
-  #     - "5432:5432"
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=armis_pipeline
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
-# volumes:
-#   postgres_data: 
+volumes:
+  mongodb_data: 

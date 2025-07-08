@@ -9,14 +9,15 @@ from .base_client import BaseAPIClient
 class QualysClient(BaseAPIClient):
     """Client for fetching host data from Qualys API"""
     
+    def __init__(self, base_url: str, token: str, timeout: int = 30, retry_attempts: int = 3):
+        super().__init__(base_url, token, timeout, retry_attempts, api_name="qualys")
+    
     def get_hosts(self, skip: int = 0, limit: int = 100) -> List[Dict[str, Any]]:
         """Fetch hosts from Qualys API"""
         endpoint = f"hosts/get?skip={skip}&limit={limit}"
         
-        try:
-            response = self._make_request("POST", endpoint)
-            return response if isinstance(response, list) else []
-            
-        except Exception as e:
-            self.logger.error(f"Failed to fetch Qualys hosts: {e}")
-            return [] 
+        response = self._make_request("POST", endpoint)
+        if not isinstance(response, list):
+            self.logger.warning("Qualys API: unexpected response schema, expected list")
+            return []
+        return response 

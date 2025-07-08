@@ -77,7 +77,11 @@ async def root():
             "/run": "POST - Run the data pipeline",
             "/status": "GET - Get pipeline status",
             "/charts": "GET - List generated charts",
-            "/dashboard": "GET - View dashboard"
+            "/dashboard": "GET - View dashboard",
+            "/mongodb/stats": "GET - Get MongoDB statistics",
+            "/mongodb/hosts": "GET - Get deduplicated hosts from MongoDB",
+            "/api/pagination/stats": "GET - Get API pagination statistics",
+            "/api/pagination/reset": "POST - Reset pagination state for an API"
         }
     }
 
@@ -138,6 +142,90 @@ async def view_dashboard():
     return HTMLResponse(content=content)
 
 
+@app.get("/mongodb/stats")
+async def get_mongodb_stats():
+    """Get MongoDB pipeline statistics"""
+    if not pipeline:
+        raise HTTPException(status_code=500, detail="Pipeline not initialized")
+    
+    try:
+        stats = pipeline.get_pipeline_stats()
+        return stats
+    except Exception as e:
+        logging.error(f"Failed to get MongoDB stats: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/mongodb/hosts")
+async def get_mongodb_hosts(limit: int = 100):
+    """Get deduplicated hosts from MongoDB"""
+    if not pipeline:
+        raise HTTPException(status_code=500, detail="Pipeline not initialized")
+    
+    try:
+        hosts = pipeline.get_stored_hosts(limit=limit)
+        # Convert to dict for JSON serialization
+        host_data = []
+        for host in hosts:
+            host_dict = host.dict()
+            host_dict['first_seen'] = host.first_seen.isoformat()
+            host_dict['last_seen'] = host.last_seen.isoformat()
+            host_data.append(host_dict)
+        
+        return {
+            "hosts": host_data,
+            "total": len(host_data),
+            "limit": limit
+        }
+    except Exception as e:
+        logging.error(f"Failed to get hosts from MongoDB: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/pagination/stats")
+async def get_api_pagination_stats():
+    """Get API pagination statistics"""
+    if not pipeline:
+        raise HTTPException(status_code=500, detail="Pipeline not initialized")
+    
+    try:
+        # Get pagination stats from both clients
+        qualys_stats = pipeline.qualys_client.get_pagination_stats()
+        crowdstrike_stats = pipeline.crowdstrike_client.get_pagination_stats()
+        
+        return {
+            "qualys": qualys_stats,
+            "crowdstrike": crowdstrike_stats,
+            "timestamp": str(datetime.now())
+        }
+    except Exception as e:
+        logging.error(f"Failed to get pagination stats: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/pagination/reset")
+async def reset_api_pagination(api_name: str):
+    """Reset pagination state for a specific API"""
+    if not pipeline:
+        raise HTTPException(status_code=500, detail="Pipeline not initialized")
+    
+    try:
+        if api_name.lower() == "qualys":
+            pipeline.qualys_client.reset_pagination_state()
+        elif api_name.lower() == "crowdstrike":
+            pipeline.crowdstrike_client.reset_pagination_state()
+        else:
+            raise HTTPException(status_code=400, detail=f"Unknown API: {api_name}")
+        
+        return {
+            "message": f"Reset pagination state for {api_name}",
+            "timestamp": str(datetime.now())
+        }
+    except Exception as e:
+        logging.error(f"Failed to reset pagination for {api_name}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # Mount static files for charts
 if os.path.exists("charts"):
     app.mount("/charts", StaticFiles(directory="charts"), name="charts")
@@ -170,12 +258,23 @@ def run_cli():
                 print(f"Final unique hosts: {results['final_hosts']}")
                 print(f"Deduplication rate: {results['deduplication_stats']['duplication_rate']}%")
                 print(f"Charts generated: {list(results['charts_generated'].keys())}")
+                
+                # Show MongoDB storage info
+                if 'mongodb_storage' in results:
+                    print(f"\nMongoDB Storage:")
+                    print(f"  Raw Qualys stored: {results['mongodb_storage']['raw_qualys_stored']}")
+                    print(f"  Raw CrowdStrike stored: {results['mongodb_storage']['raw_crowdstrike_stored']}")
+                    print(f"  Normalized stored: {results['mongodb_storage']['normalized_stored']}")
+                    print(f"  Deduplicated stored: {results['mongodb_storage']['deduplicated_stored']}")
             else:
                 print(f"Error: {results.get('error', 'Unknown error')}")
                 
         except Exception as e:
             print(f"Pipeline execution failed: {e}")
             sys.exit(1)
+        finally:
+            if pipeline:
+                pipeline.close()
     
     elif args.server:
         # Start web server

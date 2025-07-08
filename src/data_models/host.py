@@ -4,7 +4,7 @@ Host data models for unified schema across different vendors
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Dict, Optional, List, Any
+from typing import Dict, Optional, List, Any, TypedDict, Literal
 from pydantic import BaseModel, Field
 
 
@@ -46,3 +46,34 @@ class DeduplicationResult:
     duplicate_hosts: List[UnifiedHost]
     confidence_score: float
     merge_reason: str 
+
+
+# ---------------------------------------------------------------------------
+# Typed representations for raw (vendor-specific) host dictionaries
+# ---------------------------------------------------------------------------
+
+
+class RawHostDict(TypedDict, total=False):
+    """Lightweight typing for the un-normalised host dictionaries used
+    throughout the synthetic-data generators and mock API responses.
+
+    Only the most common keys are declared; *total=False* allows extra
+    vendor-specific fields to pass type-checking without stubs.
+    """
+
+    _id: str
+    ip_address: str
+    hostname: str
+    os_name: str
+    os_version: str
+    cloud_provider: str
+    vendor: Literal["qualys", "crowdstrike"]
+    first_seen: datetime
+    last_seen: datetime
+    status: str
+    location: str
+    department: str
+    criticality: str
+    mac_address: str
+    external_ip: str
+    instance_id: str 

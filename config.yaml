@@ -14,6 +14,10 @@ database:
   url: "sqlite:///./hosts.db"
   echo: false
 
+mongodb:
+  connection_string: "mongodb://localhost:27017/"
+  database_name: "armis_pipeline"
+
 pipeline:
   batch_size: 100
   deduplication_threshold: 0.8
