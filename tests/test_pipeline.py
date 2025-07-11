@@ -28,7 +28,7 @@ def load_test_data():
             qualys_data = json.load(f)
     
     
-    crowdstrike_file = "sample_data/api.api.crowdstrike.hosts.get.json"
+    crowdstrike_file = "sample_data/api.crowdstrike.hosts.get.json"
     if os.path.exists(crowdstrike_file):
         with open(crowdstrike_file, 'r') as f:
             crowdstrike_data = json.load(f)[:5]  # Take first 5 for testing
