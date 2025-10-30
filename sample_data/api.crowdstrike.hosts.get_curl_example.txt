@@ -1,5 +1,19 @@
 curl -X 'POST' \
-  'https://api.recruiting.app.silk.security/api/qualys/hosts/get?skip=0&limit=2' \
+  'https://api.recruiting.app.silk.security/api/crowdstrike/hosts/get?skip=0&limit=1' \
   -H 'accept: application/json' \
-  -H 'token: xxxxxxxx' \
+  -H 'token: paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639' \
   -d ''
+
+
+Response headers
+ access-control-allow-credentials: true 
+ content-length: 2753 
+ content-type: application/json; charset=utf-8 
+ date: Fri,11 Jul 2025 01:22:54 GMT 
+ etag: W/"ac1-3NOcJGcE0RVKys/1ir8NoRMQy/s" 
+ vary: Origin 
+ x-powered-by: Express
+
+Response Metadata
+Code	Description
+200	  Success - returns a list of scanned hosts

@@ -3,7 +3,7 @@ Chart generation for host data visualization
 """
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import List, Dict, Any
 import plotly.graph_objects as go
 import plotly.express as px
@@ -15,7 +15,23 @@ from ..data_models.host import UnifiedHost
 class ChartGenerator:
     """Generates charts and visualizations for host data"""
     
+    # Chart configuration constants
+    CHART_HEIGHT_SMALL = 400
+    CHART_HEIGHT_MEDIUM = 500
+    CHART_HEIGHT_LARGE = 800
+    HOST_AGE_THRESHOLD_DAYS = 30
+    
+    # Default values for missing data
+    DEFAULT_OS_NAME = "Unknown"
+    DEFAULT_VENDOR = "Unknown"
+    DEFAULT_CLOUD_PROVIDER = "On-Premise"
+    
     def __init__(self, charts_dir: str = "./charts"):
+        """Initialize the chart generator with output directory.
+        
+        Args:
+            charts_dir: Directory where chart files will be saved
+        """
         self.charts_dir = charts_dir
         os.makedirs(charts_dir, exist_ok=True)
     
@@ -26,7 +42,7 @@ class ChartGenerator:
         
         os_counts = {}
         for host in hosts:
-            os_name = host.os_name or "Unknown"
+            os_name = host.os_name or self.DEFAULT_OS_NAME
             os_counts[os_name] = os_counts.get(os_name, 0) + 1
         
         fig = px.pie(
@@ -37,7 +53,7 @@ class ChartGenerator:
         )
         
         fig.update_traces(textposition='inside', textinfo='percent+label')
-        fig.update_layout(height=500)
+        fig.update_layout(height=self.CHART_HEIGHT_MEDIUM)
         
         filename = os.path.join(self.charts_dir, "os_distribution_realtime.html")
         fig.write_html(filename)
@@ -56,10 +72,10 @@ class ChartGenerator:
             days_since_last_seen = (now - host.last_seen).days
             host_ages.append(days_since_last_seen)
         
-        new_hosts = sum(1 for age in host_ages if age <= 30)
-        old_hosts = sum(1 for age in host_ages if age > 30)
+        new_hosts = sum(1 for age in host_ages if age <= self.HOST_AGE_THRESHOLD_DAYS)
+        old_hosts = sum(1 for age in host_ages if age > self.HOST_AGE_THRESHOLD_DAYS)
         
-        categories = ["New Hosts (≤30 days)", "Old Hosts (>30 days)"]
+        categories = [f"New Hosts (≤{self.HOST_AGE_THRESHOLD_DAYS} days)", f"Old Hosts (>{self.HOST_AGE_THRESHOLD_DAYS} days)"]
         counts = [new_hosts, old_hosts]
         
         fig = go.Figure(data=[
@@ -76,7 +92,7 @@ class ChartGenerator:
             title="Real-Time: Host Distribution by Age (Last Seen)",
             xaxis_title="Host Age Category",
             yaxis_title="Number of Hosts",
-            height=400
+            height=self.CHART_HEIGHT_SMALL
         )
         
         filename = os.path.join(self.charts_dir, "host_age_analysis_realtime.html")
@@ -91,7 +107,7 @@ class ChartGenerator:
         
         vendor_counts = {}
         for host in hosts:
-            vendor = host.vendor or "Unknown"
+            vendor = host.vendor or self.DEFAULT_VENDOR
             vendor_counts[vendor] = vendor_counts.get(vendor, 0) + 1
         
         # Generate a distinct color for each vendor to ensure the chart is always readable
@@ -110,7 +126,7 @@ class ChartGenerator:
         fig.update_layout(
             xaxis_title="Vendor",
             yaxis_title="Number of Hosts",
-            height=400
+            height=self.CHART_HEIGHT_SMALL
         )
         
         filename = os.path.join(self.charts_dir, "vendor_distribution_realtime.html")
@@ -125,7 +141,7 @@ class ChartGenerator:
         
         cloud_counts = {}
         for host in hosts:
-            provider = host.cloud_provider or "On-Premise"
+            provider = host.cloud_provider or self.DEFAULT_CLOUD_PROVIDER
             cloud_counts[provider] = cloud_counts.get(provider, 0) + 1
         
         fig = px.pie(
@@ -136,7 +152,7 @@ class ChartGenerator:
         )
         
         fig.update_traces(textposition='inside', textinfo='percent+label')
-        fig.update_layout(height=500)
+        fig.update_layout(height=self.CHART_HEIGHT_MEDIUM)
         
         filename = os.path.join(self.charts_dir, "cloud_provider_distribution_realtime.html")
         fig.write_html(filename)
@@ -164,7 +180,7 @@ class ChartGenerator:
         # OS Distribution
         os_counts = {}
         for host in hosts:
-            os_name = host.os_name or "Unknown"
+            os_name = host.os_name or self.DEFAULT_OS_NAME
             os_counts[os_name] = os_counts.get(os_name, 0) + 1
         
         fig.add_trace(
@@ -175,19 +191,24 @@ class ChartGenerator:
         # Host Age Analysis
         now = datetime.now(timezone.utc)
         host_ages = [(now - host.last_seen).days for host in hosts]
-        new_hosts = sum(1 for age in host_ages if age <= 30)
-        old_hosts = sum(1 for age in host_ages if age > 30)
+        new_hosts = sum(1 for age in host_ages if age <= self.HOST_AGE_THRESHOLD_DAYS)
+        old_hosts = sum(1 for age in host_ages if age > self.HOST_AGE_THRESHOLD_DAYS)
         
         fig.add_trace(
-            go.Bar(x=["New (≤30d)", "Old (>30d)"], y=[new_hosts, old_hosts]),
+            go.Bar(x=[f"New (≤{self.HOST_AGE_THRESHOLD_DAYS}d)", f"Old (>{self.HOST_AGE_THRESHOLD_DAYS}d)"], y=[new_hosts, old_hosts]),
             row=1, col=2
         )
         
         # Vendor Distribution
         vendor_counts = {}
         for host in hosts:
-            vendor = host.vendor or "Unknown"
+            vendor = host.vendor or self.DEFAULT_VENDOR
             vendor_counts[vendor] = vendor_counts.get(vendor, 0) + 1
+        
+        # Generate color mapping for vendor distribution
+        vendor_keys = list(vendor_counts.keys())
+        palette = px.colors.qualitative.Safe
+        color_map = {vendor: palette[i % len(palette)] for i, vendor in enumerate(vendor_keys)}
         
         # Use the same dynamic colour mapping in the dashboard view
         fig.add_trace(
@@ -202,7 +223,7 @@ class ChartGenerator:
         # Cloud Provider Distribution
         cloud_counts = {}
         for host in hosts:
-            provider = host.cloud_provider or "On-Premise"
+            provider = host.cloud_provider or self.DEFAULT_CLOUD_PROVIDER
             cloud_counts[provider] = cloud_counts.get(provider, 0) + 1
         
         fig.add_trace(
@@ -210,7 +231,7 @@ class ChartGenerator:
             row=2, col=2
         )
         
-        fig.update_layout(height=800, title_text="Real-Time Host Data Dashboard")
+        fig.update_layout(height=self.CHART_HEIGHT_LARGE, title_text="Real-Time Host Data Dashboard")
         
         # Save dashboard
         filename = os.path.join(self.charts_dir, "dashboard_realtime.html")
@@ -259,11 +280,20 @@ class ChartGenerator:
                 line=dict(color='#4ECDC4', width=2)
             ))
         
+        if 'tenable_hosts' in df.columns:
+            fig.add_trace(go.Scatter(
+                x=df['date'],
+                y=df['tenable_hosts'],
+                mode='lines+markers',
+                name='Tenable Hosts',
+                line=dict(color='#95D5B2', width=2)
+            ))
+        
         fig.update_layout(
             title="Time-Series: Host Count Trends Over Time",
             xaxis_title="Date",
             yaxis_title="Number of Hosts",
-            height=400,
+            height=self.CHART_HEIGHT_SMALL,
             hovermode='x unified'
         )
         
@@ -310,7 +340,7 @@ class ChartGenerator:
             title="Time-Series: OS Distribution Trends Over Time",
             xaxis_title="Date",
             yaxis_title="Number of Hosts",
-            height=400,
+            height=self.CHART_HEIGHT_SMALL,
             hovermode='x unified'
         )
         
@@ -357,7 +387,7 @@ class ChartGenerator:
             title="Time-Series: Vendor Distribution Trends Over Time",
             xaxis_title="Date",
             yaxis_title="Number of Hosts",
-            height=400,
+            height=self.CHART_HEIGHT_SMALL,
             hovermode='x unified'
         )
         
@@ -404,7 +434,7 @@ class ChartGenerator:
             xaxis_title="Date",
             yaxis=dict(title="Deduplication Rate (%)", side="left"),
             yaxis2=dict(title="Number of Hosts", side="right", overlaying="y"),
-            height=400,
+            height=self.CHART_HEIGHT_SMALL,
             hovermode='x unified'
         )
         
@@ -498,7 +528,7 @@ class ChartGenerator:
                 row=2, col=2, secondary_y=True
             )
         
-        fig.update_layout(height=800, title_text="Time-Series Host Data Dashboard")
+        fig.update_layout(height=self.CHART_HEIGHT_LARGE, title_text="Time-Series Host Data Dashboard")
         
         # Update y-axis labels
         fig.update_yaxes(title_text="Number of Hosts", row=1, col=1)

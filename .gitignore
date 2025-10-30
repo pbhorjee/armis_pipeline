@@ -104,6 +104,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.venv/
 env/
 venv/
 ENV/
@@ -140,6 +141,7 @@ logs/
 .dockerignore
 
 # IDE
+.cursor/
 .vscode/
 .idea/
 *.swp

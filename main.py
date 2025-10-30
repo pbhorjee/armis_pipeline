@@ -3,6 +3,7 @@
 Main entry point for the Armis Data Pipeline
 """
 
+from datetime import datetime
 import os
 import sys
 import logging
@@ -50,6 +51,7 @@ def load_config() -> Dict[str, Any]:
     # Replace environment variables
     config["api"]["qualys"]["token"] = os.getenv("QUALYS_TOKEN", config["api"]["qualys"]["token"])
     config["api"]["crowdstrike"]["token"] = os.getenv("CROWDSTRIKE_TOKEN", config["api"]["crowdstrike"]["token"])
+    config["api"]["tenable"]["token"] = os.getenv("TENABLE_TOKEN", config["api"]["tenable"]["token"])
     
     return config
 
@@ -189,13 +191,15 @@ async def get_api_pagination_stats():
         raise HTTPException(status_code=500, detail="Pipeline not initialized")
     
     try:
-        # Get pagination stats from both clients
+        # Get pagination stats from all clients
         qualys_stats = pipeline.qualys_client.get_pagination_stats()
         crowdstrike_stats = pipeline.crowdstrike_client.get_pagination_stats()
+        tenable_stats = pipeline.tenable_client.get_pagination_stats()
         
         return {
             "qualys": qualys_stats,
             "crowdstrike": crowdstrike_stats,
+            "tenable": tenable_stats,
             "timestamp": str(datetime.now())
         }
     except Exception as e:
@@ -214,8 +218,10 @@ async def reset_api_pagination(api_name: str):
             pipeline.qualys_client.reset_pagination_state()
         elif api_name.lower() == "crowdstrike":
             pipeline.crowdstrike_client.reset_pagination_state()
+        elif api_name.lower() == "tenable":
+            pipeline.tenable_client.reset_pagination_state()
         else:
-            raise HTTPException(status_code=400, detail=f"Unknown API: {api_name}")
+            raise HTTPException(status_code=400, detail=f"Unknown API: {api_name}. Valid options: qualys, crowdstrike, tenable")
         
         return {
             "message": f"Reset pagination state for {api_name}",
@@ -254,6 +260,7 @@ def run_cli():
             if results['pipeline_status'] == 'completed':
                 print(f"Raw Qualys hosts: {results['raw_data']['qualys_hosts']}")
                 print(f"Raw CrowdStrike hosts: {results['raw_data']['crowdstrike_hosts']}")
+                print(f"Raw Tenable hosts: {results['raw_data']['tenable_hosts']}")
                 print(f"Normalized hosts: {results['normalized_hosts']}")
                 print(f"Final unique hosts: {results['final_hosts']}")
                 print(f"Deduplication rate: {results['deduplication_stats']['duplication_rate']}%")
@@ -264,6 +271,7 @@ def run_cli():
                     print(f"\nMongoDB Storage:")
                     print(f"  Raw Qualys stored: {results['mongodb_storage']['raw_qualys_stored']}")
                     print(f"  Raw CrowdStrike stored: {results['mongodb_storage']['raw_crowdstrike_stored']}")
+                    print(f"  Raw Tenable stored: {results['mongodb_storage']['raw_tenable_stored']}")
                     print(f"  Normalized stored: {results['mongodb_storage']['normalized_stored']}")
                     print(f"  Deduplicated stored: {results['mongodb_storage']['deduplicated_stored']}")
             else:

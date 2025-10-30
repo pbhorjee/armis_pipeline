@@ -10,7 +10,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from src.normalization import QualysNormalizer, CrowdStrikeNormalizer
+from src.normalization import QualysNormalizer, CrowdStrikeNormalizer, TenableNormalizer
 from src.deduplication import HostDeduplicator
 from src.visualization import ChartGenerator
 from src.storage import MongoDBStorage
@@ -20,6 +20,7 @@ def load_test_data():
     """Load test data from the API examples"""
     qualys_data = []
     crowdstrike_data = []
+    tenable_data = []
     
     
     qualys_file = "sample_data/api.qualys.hosts.get.json"
@@ -33,7 +34,29 @@ def load_test_data():
         with open(crowdstrike_file, 'r') as f:
             crowdstrike_data = json.load(f)[:5]  # Take first 5 for testing
     
-    return qualys_data, crowdstrike_data
+    # Generate some Tenable test data since no sample file exists yet
+    tenable_data = [
+        {
+            "id": "tenable-001",
+            "hostname": "srv-tenable-01",
+            "ipv4": "192.168.10.10",
+            "operating_system": "Linux",
+            "system_type": "Ubuntu 20.04",
+            "first_seen": "2023-01-01T00:00:00Z",
+            "last_seen": "2023-12-01T00:00:00Z"
+        },
+        {
+            "id": "tenable-002",
+            "hostname": "ws-tenable-02",
+            "private_ip": "10.0.0.50",
+            "os": "Windows",
+            "os_version": "Windows 10",
+            "created_at": "2023-06-01T00:00:00Z",
+            "updated_at": "2023-12-01T00:00:00Z"
+        }
+    ]
+    
+    return qualys_data, crowdstrike_data, tenable_data
 
 
 def test_pipeline():
@@ -53,22 +76,25 @@ def test_pipeline():
     
     # Load test data
     print("📥 Loading test data...")
-    qualys_data, crowdstrike_data = load_test_data()
+    qualys_data, crowdstrike_data, tenable_data = load_test_data()
     
     print(f"   Qualys hosts: {len(qualys_data)}")
     print(f"   CrowdStrike hosts: {len(crowdstrike_data)}")
+    print(f"   Tenable hosts: {len(tenable_data)}")
     
     # Step 1: Store raw data in MongoDB
     if mongodb_storage:
         print("\n💾 Storing raw data in MongoDB...")
         stored_qualys = mongodb_storage.store_raw_hosts("qualys", qualys_data)
         stored_crowdstrike = mongodb_storage.store_raw_hosts("crowdstrike", crowdstrike_data)
-        print(f"   Stored {stored_qualys} Qualys hosts and {stored_crowdstrike} CrowdStrike hosts")
+        stored_tenable = mongodb_storage.store_raw_hosts("tenable", tenable_data)
+        print(f"   Stored {stored_qualys} Qualys hosts, {stored_crowdstrike} CrowdStrike hosts, and {stored_tenable} Tenable hosts")
     
     # Step 2: Normalize data
     print("\n🔄 Normalizing data...")
     normalizer_qualys = QualysNormalizer()
     normalizer_crowdstrike = CrowdStrikeNormalizer()
+    normalizer_tenable = TenableNormalizer()
     
     normalized_hosts = []
     
@@ -85,6 +111,13 @@ def test_pipeline():
             normalized_hosts.append(normalized_host)
         except Exception as e:
             print(f"   Error normalizing CrowdStrike host: {e}")
+    
+    for host_data in tenable_data:
+        try:
+            normalized_host = normalizer_tenable.normalize(host_data)
+            normalized_hosts.append(normalized_host)
+        except Exception as e:
+            print(f"   Error normalizing Tenable host: {e}")
     
     print(f"   Normalized hosts: {len(normalized_hosts)}")
     
@@ -121,6 +154,7 @@ def test_pipeline():
     print("=" * 50)
     print(f"Raw Qualys hosts: {len(qualys_data)}")
     print(f"Raw CrowdStrike hosts: {len(crowdstrike_data)}")
+    print(f"Raw Tenable hosts: {len(tenable_data)}")
     print(f"Normalized hosts: {len(normalized_hosts)}")
     print(f"Final unique hosts: {len(deduplicated_hosts)}")
     print(f"Deduplication rate: {deduplication_stats['duplication_rate']}%")

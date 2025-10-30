@@ -1,0 +1,34 @@
+for both mock apis, these parameters rules apply - 
+
+1.  there are exactly 7 records that each api can retrieve.
+
+2.  the limit value may be set to only 1 or 2:
+a)  if set to zero, a 500 is generated with this error message:
+error : [
+{
+"code": "too_small",
+"minimum": 1,
+"type": "number",
+"inclusive": true,
+"exact": false,
+"message": "Number must be greater than or equal to 1",
+"path": []
+}
+]
+b) if set to 3, a 500 is generated with this error message:
+error : [
+{
+"code": "too_big",
+"maximum": 2,
+"type": "number",
+"inclusive": true,
+"exact": false,
+"message": "Number must be less than or equal to 2",
+"path": []
+}
+]
+
+3.  the skip value may be set to between 0 or 7.  if set outside this range similar responses are generated.
+
+4.  if skip and limit excedes 7, a 500 is generated with this message:
+"Error invalid skip/limit combo (>number of hosts)"

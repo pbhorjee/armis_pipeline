@@ -91,6 +91,12 @@ def setup_mongodb_simple() -> None:
                 "display_name": "CrowdStrike",
                 "is_active": True,
                 "created_at": datetime.utcnow()
+            },
+            {
+                "vendor_name": "Tenable", 
+                "display_name": "Tenable",
+                "is_active": True,
+                "created_at": datetime.utcnow()
             }
         ]
         
@@ -115,7 +121,6 @@ def setup_mongodb_simple() -> None:
         print("\n✅ MongoDB setup completed successfully!")
         print("\n💡 Next steps:")
         print("   - Run 'python test_mongodb.py' to test connection")
-        print("   - Run 'python demo_mongodb_integration.py' for integration demo")
         print("   - Run 'python test_pipeline.py' for full pipeline test")
         
     except ImportError:

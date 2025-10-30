@@ -1,10 +1,12 @@
 # Armis Data Pipeline
 
-A comprehensive data pipeline for processing and deduplicating host data from multiple security vendors (Qualys and CrowdStrike).
+A comprehensive data pipeline for processing and deduplicating host data from multiple security vendors (Qualys, CrowdStrike, and Tenable).
 
 ## Features
 
-- **Data Fetching**: API clients for Qualys and CrowdStrike with retry logic and rate limiting
+- **Data Fetching**: API clients for Qualys, CrowdStrike, and Tenable with retry logic, rate limiting, and parameter validation
+  - **Qualys & CrowdStrike**: Skip/limit pagination with constraint validation
+  - **Tenable**: Cursor-based pagination for efficient data retrieval
 - **Data Normalization**: Convert vendor-specific formats to unified schema
 - **Deduplication**: Intelligent host matching and merging using multiple criteria
 - **Visualization**: Interactive charts and dashboards using Plotly
@@ -12,6 +14,7 @@ A comprehensive data pipeline for processing and deduplicating host data from mu
   - **Time-Series Dashboard**: Historical trend analysis showing host count trends, OS distribution changes, vendor trends, and deduplication performance over time
 - **Docker Support**: Containerized deployment ready for AWS ECS
 - **REST API**: FastAPI web interface for pipeline management
+- **Error Handling**: Comprehensive error handling for API constraints and validation errors
 
 ## Quick Start
 
@@ -50,6 +53,7 @@ brew services start mongodb/brew/mongodb-community
 ```bash
 export QUALYS_TOKEN="your_qualys_token"
 export CROWDSTRIKE_TOKEN="your_crowdstrike_token"
+export TENABLE_TOKEN="your_tenable_token"
 ```
 
 4. **Set up MongoDB database**:
@@ -156,6 +160,25 @@ python generate_synthetic_data.py
 - **Geographic Distribution**: US and EU regions
 - **Department Distribution**: IT, Engineering, Sales, Marketing, Finance
 - **Criticality Levels**: Mix of low, medium, high, critical hosts
+
+### API Constraints and Error Handling
+
+The pipeline includes comprehensive error handling for API constraints and validation errors:
+
+#### Parameter Constraints
+- **Limit**: Must be 1 or 2 (not 0 or 3+)
+- **Skip**: Must be between 0 and 7
+- **Skip + Limit**: Must not exceed 7 (total available records)
+
+#### Error Types
+- **APIParameterError**: Raised when parameters don't meet constraints before making requests
+- **APIValidationError**: Raised when the API returns validation errors (400/500 responses)
+
+#### Testing API Constraints
+```bash
+# Test the new API constraints and error handling
+python test_api_constraints.py
+```
 
 ### Docker Deployment
 

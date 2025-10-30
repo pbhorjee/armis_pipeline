@@ -58,7 +58,7 @@ class MongoDBStorage:
         Store raw host data from vendors
         
         Args:
-            vendor: Vendor name (qualys/crowdstrike)
+            vendor: Vendor name (qualys/crowdstrike/tenable)
             hosts_data: List of raw host data
             
         Returns:
@@ -352,7 +352,8 @@ class MongoDBStorage:
                 'cloud_provider_distribution': run.get('cloud_provider_distribution', {}),
                 'deduplication_rate': run.get('deduplication_rate', 0),
                 'qualys_hosts': run.get('qualys_hosts', 0),
-                'crowdstrike_hosts': run.get('crowdstrike_hosts', 0)
+                'crowdstrike_hosts': run.get('crowdstrike_hosts', 0),
+                'tenable_hosts': run.get('tenable_hosts', 0)
             }
             timeseries_data.append(data_point)
         
@@ -376,7 +377,8 @@ class MongoDBStorage:
                 'cloud_provider_distribution': {},
                 'deduplication_rate': 0,
                 'qualys_hosts': 0,
-                'crowdstrike_hosts': 0
+                'crowdstrike_hosts': 0,
+                'tenable_hosts': 0
             }
         
         # Initialize counters
@@ -385,6 +387,7 @@ class MongoDBStorage:
         cloud_counts = {}
         qualys_count = 0
         crowdstrike_count = 0
+        tenable_count = 0
         
         for host_doc in normalized_hosts:
             host_data = host_doc.get('raw_data', {})
@@ -406,6 +409,8 @@ class MongoDBStorage:
                 qualys_count += 1
             if 'crowdstrike' in vendor.lower():
                 crowdstrike_count += 1
+            if 'tenable' in vendor.lower():
+                tenable_count += 1
         
         total_hosts = len(normalized_hosts)
         
@@ -416,7 +421,8 @@ class MongoDBStorage:
             'cloud_provider_distribution': cloud_counts,
             'deduplication_rate': 0,  # Will be calculated from deduplication stats
             'qualys_hosts': qualys_count,
-            'crowdstrike_hosts': crowdstrike_count
+            'crowdstrike_hosts': crowdstrike_count,
+            'tenable_hosts': tenable_count
         }
     
     def _get_current_run_id(self) -> str:

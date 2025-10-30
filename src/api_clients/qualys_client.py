@@ -12,7 +12,7 @@ class QualysClient(BaseAPIClient):
     def __init__(self, base_url: str, token: str, timeout: int = 30, retry_attempts: int = 3):
         super().__init__(base_url, token, timeout, retry_attempts, api_name="qualys")
     
-    def get_hosts(self, skip: int = 0, limit: int = 100) -> List[Dict[str, Any]]:
+    def get_hosts(self, skip: int = 0, limit: int = 2) -> List[Dict[str, Any]]:
         """Fetch hosts from Qualys API"""
         endpoint = f"hosts/get?skip={skip}&limit={limit}"
         
@@ -20,4 +20,17 @@ class QualysClient(BaseAPIClient):
         if not isinstance(response, list):
             self.logger.warning("Qualys API: unexpected response schema, expected list")
             return []
-        return response 
+        return response
+    
+    def get_hosts_with_validation(self, skip: int = 0, limit: int = 2) -> List[Dict[str, Any]]:
+        """
+        Fetch hosts from Qualys API with parameter validation
+        
+        Args:
+            skip: Number of records to skip (0-7)
+            limit: Number of records to fetch (1-2)
+            
+        Returns:
+            List of host dictionaries
+        """
+        return self._validate_and_get_hosts(skip=skip, limit=limit) 

@@ -31,21 +31,21 @@ def test_pagination_state_manager():
         assert initial_skip == 0, f"Expected initial skip=0, got {initial_skip}"
         print("✅ Initial skip state correct")
         
-        # Test updating skip
-        pagination_manager.update_skip("test_api", 100, 100, 50)
+        # Test updating skip (constrained to 0-7 for mock APIs)
+        pagination_manager.update_skip("test_api", 5, 5, 2)
         updated_skip = pagination_manager.get_last_skip("test_api")
-        assert updated_skip == 100, f"Expected skip=100, got {updated_skip}"
+        assert updated_skip == 5, f"Expected skip=5, got {updated_skip}"
         print("✅ Skip update working")
         
-        # Test multiple APIs
-        pagination_manager.update_skip("qualys", 250, 250, 100)
-        pagination_manager.update_skip("crowdstrike", 150, 150, 75)
+        # Test multiple APIs (constrained to 0-7 for mock APIs)
+        pagination_manager.update_skip("qualys", 6, 6, 2)
+        pagination_manager.update_skip("crowdstrike", 4, 4, 2)
         
         qualys_skip = pagination_manager.get_last_skip("qualys")
         crowdstrike_skip = pagination_manager.get_last_skip("crowdstrike")
         
-        assert qualys_skip == 250, f"Expected Qualys skip=250, got {qualys_skip}"
-        assert crowdstrike_skip == 150, f"Expected CrowdStrike skip=150, got {crowdstrike_skip}"
+        assert qualys_skip == 6, f"Expected Qualys skip=6, got {qualys_skip}"
+        assert crowdstrike_skip == 4, f"Expected CrowdStrike skip=4, got {crowdstrike_skip}"
         print("✅ Multiple API state management working")
         
         # Test statistics
@@ -121,9 +121,9 @@ def test_resume_functionality():
     try:
         pagination_manager = PaginationStateManager()
         
-        # Simulate interrupted API call
+        # Simulate interrupted API call (constrained to 0-7 for mock APIs)
         print("Simulating interrupted API call...")
-        pagination_manager.update_skip("test_resume", 300, 300, 100)
+        pagination_manager.update_skip("test_resume", 5, 5, 2)
         
         # Simulate system restart and resume
         print("Simulating system restart...")
@@ -133,11 +133,11 @@ def test_resume_functionality():
         last_skip = pagination_manager.get_last_skip("test_resume")
         print(f"Resuming from skip={last_skip}")
         
-        # Continue processing
-        pagination_manager.update_skip("test_resume", 500, 500, 100)
+        # Continue processing (constrained to 0-7 for mock APIs)
+        pagination_manager.update_skip("test_resume", 7, 7, 2)
         final_skip = pagination_manager.get_last_skip("test_resume")
         
-        assert final_skip == 500, f"Expected final skip=500, got {final_skip}"
+        assert final_skip == 7, f"Expected final skip=7, got {final_skip}"
         print("✅ Resume functionality working correctly")
         
         pagination_manager.close()

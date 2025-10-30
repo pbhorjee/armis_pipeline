@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   armis-pipeline:
@@ -16,6 +16,7 @@ services:
       - ENV=development
       - QUALYS_TOKEN=${QUALYS_TOKEN:-paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639}
       - CROWDSTRIKE_TOKEN=${CROWDSTRIKE_TOKEN:-paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639}
+      - TENABLE_TOKEN=${TENABLE_TOKEN:-paul@bhorjee.com_b43a86e1-07f7-4aac-83e6-23c157862639}
     depends_on:
       - mongodb
     restart: unless-stopped
@@ -43,4 +44,4 @@ services:
       start_period: 40s
 
 volumes:
-  mongodb_data: 
+  mongodb_data:

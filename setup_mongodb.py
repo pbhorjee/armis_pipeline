@@ -25,7 +25,7 @@ class MongoDBSetup:
                  database_name: str = "armis_pipeline"):
         self.connection_string = connection_string
         self.database_name = database_name
-        self.client = None
+        self.client: MongoClient | None = None
         self.db = None
         
     def connect(self) -> bool:
@@ -370,7 +370,6 @@ class MongoDBSetup:
                 
                 print(f"\n💡 Next steps:")
                 print(f"   - Run 'python test_mongodb.py' to test connection")
-                print(f"   - Run 'python demo_mongodb_integration.py' for integration demo")
                 print(f"   - Run 'python test_pipeline.py' for full pipeline test")
                 
                 return True

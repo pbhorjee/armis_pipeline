@@ -6,8 +6,9 @@ import logging
 import os
 from datetime import datetime
 from typing import List, Dict, Any, Optional
-from ..api_clients import QualysClient, CrowdStrikeClient
-from ..normalization import QualysNormalizer, CrowdStrikeNormalizer
+from ..api_clients import QualysClient, CrowdStrikeClient, TenableClient
+from ..api_clients.errors import APIValidationError, APIParameterError
+from ..normalization import QualysNormalizer, CrowdStrikeNormalizer, TenableNormalizer
 from ..deduplication import HostDeduplicator
 from ..visualization import ChartGenerator
 from ..storage import MongoDBStorage
@@ -22,6 +23,8 @@ class DataPipeline:
         self.logger = logging.getLogger(self.__class__.__name__)
         
         # Initialize components
+
+        # Qualys API client
         self.qualys_client = QualysClient(
             base_url=config["api"]["qualys"]["base_url"],
             token=config["api"]["qualys"]["token"],
@@ -29,11 +32,20 @@ class DataPipeline:
             retry_attempts=config["api"]["qualys"]["retry_attempts"]
         )
         
+        # CrowdStrike API client
         self.crowdstrike_client = CrowdStrikeClient(
             base_url=config["api"]["crowdstrike"]["base_url"],
             token=config["api"]["crowdstrike"]["token"],
             timeout=config["api"]["crowdstrike"]["timeout"],
             retry_attempts=config["api"]["crowdstrike"]["retry_attempts"]
+        )
+
+        # Tenable API client
+        self.tenable_client = TenableClient(
+            base_url=config["api"]["tenable"]["base_url"],
+            token=config["api"]["tenable"]["token"],
+            timeout=config["api"]["tenable"]["timeout"],
+            retry_attempts=config["api"]["tenable"]["retry_attempts"]
         )
         
         self.deduplicator = HostDeduplicator(
@@ -46,6 +58,7 @@ class DataPipeline:
         
         self.qualys_normalizer = QualysNormalizer()
         self.crowdstrike_normalizer = CrowdStrikeNormalizer()
+        self.tenable_normalizer = TenableNormalizer()
         
         # Initialize MongoDB storage
         mongodb_config = config.get("mongodb", {})
@@ -61,23 +74,46 @@ class DataPipeline:
         try:
             # Step 1: Fetch data from APIs
             self.logger.info("Step 1: Fetching data from APIs")
-            qualys_hosts = self.qualys_client.get_all_hosts(
-                batch_size=self.config["pipeline"]["batch_size"],
-                resume_from_last=True
-            )
-            crowdstrike_hosts = self.crowdstrike_client.get_all_hosts(
-                batch_size=self.config["pipeline"]["batch_size"],
-                resume_from_last=True
-            )
             
-            self.logger.info(f"Fetched {len(qualys_hosts)} Qualys hosts")
-            self.logger.info(f"Fetched {len(crowdstrike_hosts)} CrowdStrike hosts")
+            # Use constrained batch sizes for mock APIs (max 2)
+            batch_size = min(self.config["pipeline"]["batch_size"], 2)
+            self.logger.info(f"Using batch size: {batch_size} (constrained for mock APIs)")
+            
+            try:
+                qualys_hosts = self.qualys_client.get_all_hosts(
+                    batch_size=batch_size,
+                    resume_from_last=True
+                )
+                self.logger.info(f"Fetched {len(qualys_hosts)} Qualys hosts")
+            except (APIValidationError, APIParameterError) as e:
+                self.logger.error(f"Qualys API error: {e}")
+                qualys_hosts = []
+            
+            try:
+                crowdstrike_hosts = self.crowdstrike_client.get_all_hosts(
+                    batch_size=batch_size,
+                    resume_from_last=True
+                )
+                self.logger.info(f"Fetched {len(crowdstrike_hosts)} CrowdStrike hosts")
+            except (APIValidationError, APIParameterError) as e:
+                self.logger.error(f"CrowdStrike API error: {e}")
+                crowdstrike_hosts = []
+
+            try:
+                tenable_hosts = self.tenable_client.get_all_hosts(
+                    resume_from_last=True
+                )
+                self.logger.info(f"Fetched {len(tenable_hosts)} Tenable hosts")
+            except (APIValidationError, APIParameterError) as e:
+                self.logger.error(f"Tenable API error: {e}")
+                tenable_hosts = []
             
             # Step 1.5: Store raw data in MongoDB
             self.logger.info("Step 1.5: Storing raw data in MongoDB")
             stored_qualys = self.mongodb_storage.store_raw_hosts("qualys", qualys_hosts)
             stored_crowdstrike = self.mongodb_storage.store_raw_hosts("crowdstrike", crowdstrike_hosts)
-            self.logger.info(f"Stored {stored_qualys} Qualys hosts and {stored_crowdstrike} CrowdStrike hosts")
+            stored_tenable = self.mongodb_storage.store_raw_hosts("tenable", tenable_hosts)
+            self.logger.info(f"Stored {stored_qualys} Qualys, {stored_crowdstrike} CrowdStrike, and {stored_tenable} Tenable hosts")
             
             # Step 2: Normalize data
             self.logger.info("Step 2: Normalizing data")
@@ -96,6 +132,13 @@ class DataPipeline:
                     normalized_hosts.append(normalized_host)
                 except Exception as e:
                     self.logger.exception(f"Failed to normalize CrowdStrike host {host_data.get('_id', 'unknown')}")
+
+            for host_data in tenable_hosts:
+                try:
+                    normalized_host = self.tenable_normalizer.normalize(host_data)
+                    normalized_hosts.append(normalized_host)
+                except Exception as e:
+                    self.logger.exception(f"Failed to normalize Tenable host {host_data.get('_id', 'unknown')}")
             
             self.logger.info(f"Normalized {len(normalized_hosts)} hosts")
             
@@ -144,7 +187,8 @@ class DataPipeline:
                 "pipeline_status": "completed",
                 "raw_data": {
                     "qualys_hosts": len(qualys_hosts),
-                    "crowdstrike_hosts": len(crowdstrike_hosts)
+                    "crowdstrike_hosts": len(crowdstrike_hosts),
+                    "tenable_hosts": len(tenable_hosts)
                 },
                 "normalized_hosts": len(normalized_hosts),
                 "deduplication_stats": deduplication_stats,
@@ -157,6 +201,7 @@ class DataPipeline:
                 "mongodb_storage": {
                     "raw_qualys_stored": stored_qualys,
                     "raw_crowdstrike_stored": stored_crowdstrike,
+                    "raw_tenable_stored": stored_tenable,
                     "normalized_stored": stored_normalized,
                     "deduplicated_stored": stored_deduplicated
                 },
@@ -166,7 +211,7 @@ class DataPipeline:
             self.logger.info("Data pipeline completed successfully")
             return results
             
-        except Exception:
+        except Exception as e:
             self.logger.exception("Pipeline execution failed")
             return {
                 "pipeline_status": "failed",
@@ -242,3 +287,4 @@ class DataPipeline:
         self.mongodb_storage.close()
         self.qualys_client.close()
         self.crowdstrike_client.close() 
+        self.tenable_client.close()

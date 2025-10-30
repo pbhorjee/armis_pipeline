@@ -15,19 +15,19 @@ class QualysNormalizer:
         """Convert Qualys host data to unified format"""
         
         host_id = str(host_data.get("_id", ""))
-        hostname = host_data.get("hostname", "")
-        ip_address = host_data.get("local_ip", "")
-        mac_address = host_data.get("mac_address", "")
+        hostname = host_data.get("name", "")
+        ip_address = host_data.get("address", "")
         
-        os_name = host_data.get("platform_name", "")
-        os_version = host_data.get("os_version", "")
+        mac_address = QualysNormalizer._extract_mac_address(host_data)
         
-        first_seen = QualysNormalizer._parse_timestamp(host_data.get("first_seen"))
-        last_seen = QualysNormalizer._parse_timestamp(host_data.get("last_seen"))
+        os_name = host_data.get("os", "")
+        os_version = host_data.get("os", "")
         
-        cloud_provider = host_data.get("service_provider", "")
-        instance_id = host_data.get("instance_id", "")
-        external_ip = host_data.get("external_ip", "")
+        first_seen = QualysNormalizer._parse_timestamp(host_data.get("created"))
+        last_seen = QualysNormalizer._parse_timestamp(host_data.get("modified"))
+        
+        cloud_provider = host_data.get("cloudProvider", "")
+        external_ip = QualysNormalizer._extract_external_ip(host_data)
         
         return UnifiedHost(
             id=host_id,
@@ -41,9 +41,33 @@ class QualysNormalizer:
             vendor="qualys",
             external_ip=external_ip,
             cloud_provider=cloud_provider,
-            instance_id=instance_id,
+            instance_id=None,
             raw_data=host_data
         )
+    
+    @staticmethod
+    def _extract_mac_address(host_data: Dict[str, Any]) -> Optional[str]:
+        """Extract MAC address from network interface data"""
+        network_interface = host_data.get("networkInterface", {})
+        if isinstance(network_interface, dict) and "list" in network_interface:
+            for interface in network_interface["list"]:
+                if "HostAssetInterface" in interface:
+                    mac = interface["HostAssetInterface"].get("macAddress")
+                    if mac:
+                        return mac
+        return None
+    
+    @staticmethod
+    def _extract_external_ip(host_data: Dict[str, Any]) -> Optional[str]:
+        """Extract external IP from network interface data"""
+        network_interface = host_data.get("networkInterface", {})
+        if isinstance(network_interface, dict) and "list" in network_interface:
+            for interface in network_interface["list"]:
+                if "HostAssetInterface" in interface:
+                    ip = interface["HostAssetInterface"].get("address")
+                    if ip and not ip.startswith(("10.", "172.", "192.168.")):
+                        return ip
+        return None
     
     @staticmethod
     def _parse_timestamp(timestamp_str: Optional[str]) -> datetime:

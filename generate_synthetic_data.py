@@ -11,7 +11,7 @@ from typing import List, Dict, Any
 import json
 
 from src.storage.mongodb_storage import MongoDBStorage
-from src.data_models.host import UnifiedHost, RawHostDict
+from src.data_models.host import UnifiedHost
 
 # Configure logging
 logging.basicConfig(
@@ -67,6 +67,12 @@ class SyntheticDataGenerator:
                 "cloud_bias": {"Azure": 0.4, "AWS": 0.3, "GCP": 0.2, "On-Premise": 0.1},
                 "base_hosts": 1200,
                 "growth_rate": 0.025  # 2.5% monthly growth
+            },
+            "tenable": {
+                "os_bias": {"Windows 10": 0.3, "Windows 11": 0.25, "Windows Server 2019": 0.15, "Ubuntu 20.04": 0.15, "Ubuntu 22.04": 0.1, "CentOS 7": 0.05},
+                "cloud_bias": {"AWS": 0.35, "Azure": 0.25, "GCP": 0.25, "On-Premise": 0.15},
+                "base_hosts": 900,
+                "growth_rate": 0.022  # 2.2% monthly growth
             }
         }
     
@@ -74,8 +80,10 @@ class SyntheticDataGenerator:
         """Generate realistic host IDs"""
         if vendor == "qualys":
             return f"QH-{index:06d}-{random.randint(1000, 9999)}"
-        else:  # crowdstrike
+        elif vendor == "crowdstrike":
             return f"CS-{index:06d}-{random.randint(1000, 9999)}"
+        else:  # tenable
+            return f"TN-{index:06d}-{random.randint(1000, 9999)}"
     
     def generate_ip_address(self) -> str:
         """Generate realistic IP addresses"""
@@ -120,9 +128,9 @@ class SyntheticDataGenerator:
         )
         return target_date
     
-    def generate_hosts_for_date(self, date: datetime, vendor: str, host_count: int) -> List[RawHostDict]:
+    def generate_hosts_for_date(self, date: datetime, vendor: str, host_count: int) -> List[Dict[str, Any]]:
         """Generate hosts for a specific date and vendor"""
-        hosts: List[RawHostDict] = []
+        hosts: List[Dict[str, Any]] = []
         
         for i in range(host_count):
             # Generate base host data
@@ -180,6 +188,12 @@ class SyntheticDataGenerator:
             months
         )
         
+        tenable_counts = self.calculate_monthly_growth(
+            self.vendor_characteristics["tenable"]["base_hosts"],
+            self.vendor_characteristics["tenable"]["growth_rate"],
+            months
+        )
+        
         # Generate data for each month
         for month in range(months):
             current_date = start_date + timedelta(days=month * 30)
@@ -187,26 +201,32 @@ class SyntheticDataGenerator:
             self.logger.info(f"Generating data for {current_date.strftime('%Y-%m')}")
             
             # Generate Qualys hosts
-            qualys_hosts: List[RawHostDict] = self.generate_hosts_for_date(
+            qualys_hosts: List[Dict[str, Any]] = self.generate_hosts_for_date(
                 current_date, "qualys", qualys_counts[month]
             )
             
             # Generate CrowdStrike hosts
-            crowdstrike_hosts: List[RawHostDict] = self.generate_hosts_for_date(
+            crowdstrike_hosts: List[Dict[str, Any]] = self.generate_hosts_for_date(
                 current_date, "crowdstrike", crowdstrike_counts[month]
+            )
+            
+            # Generate Tenable hosts
+            tenable_hosts: List[Dict[str, Any]] = self.generate_hosts_for_date(
+                current_date, "tenable", tenable_counts[month]
             )
             
             # Store raw data
             stored_qualys = self.mongodb_storage.store_raw_hosts("qualys", qualys_hosts)
             stored_crowdstrike = self.mongodb_storage.store_raw_hosts("crowdstrike", crowdstrike_hosts)
+            stored_tenable = self.mongodb_storage.store_raw_hosts("tenable", tenable_hosts)
             
             # Create normalized hosts (simplified)
             normalized_hosts = []
-            for host_data in qualys_hosts + crowdstrike_hosts:
+            for host_data in qualys_hosts + crowdstrike_hosts + tenable_hosts:
                 try:
                     # Create a simplified UnifiedHost
                     normalized_host = UnifiedHost(
-                        host_id=host_data["_id"],
+                        id=host_data["_id"],
                         ip_address=host_data["ip_address"],
                         hostname=host_data["hostname"],
                         os_name=host_data["os_name"],
@@ -215,10 +235,10 @@ class SyntheticDataGenerator:
                         vendor=host_data["vendor"],
                         first_seen=host_data["first_seen"],
                         last_seen=host_data["last_seen"],
-                        status=host_data["status"],
-                        location=host_data["location"],
-                        department=host_data["department"],
-                        criticality=host_data["criticality"]
+                        mac_address=None,
+                        external_ip=None,
+                        instance_id=None,
+                        raw_data=host_data
                     )
                     normalized_hosts.append(normalized_host)
                 except Exception as e:
@@ -257,7 +277,7 @@ class SyntheticDataGenerator:
                 deduplicated_hosts, deduplication_stats
             )
             
-            self.logger.info(f"Month {month + 1}: {stored_qualys} Qualys + {stored_crowdstrike} CrowdStrike = {stored_normalized} normalized = {stored_deduplicated} deduplicated (rate: {deduplication_rate:.1f}%)")
+            self.logger.info(f"Month {month + 1}: {stored_qualys} Qualys + {stored_crowdstrike} CrowdStrike + {stored_tenable} Tenable = {stored_normalized} normalized = {stored_deduplicated} deduplicated (rate: {deduplication_rate:.1f}%)")
         
         self.logger.info("Synthetic data generation completed!")
     

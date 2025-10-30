@@ -11,6 +11,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from ..storage.pagination_state import PaginationStateManager
+from .errors import APIValidationError, APIParameterError, parse_api_error_response, validate_api_parameters
 
 
 class BaseAPIClient(ABC):
@@ -53,6 +54,12 @@ class BaseAPIClient(ABC):
         """Make HTTP request with error handling and logging"""
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         
+        # Add token header if not already present
+        headers = kwargs.get('headers', {})
+        if 'token' not in headers and self.token:
+            headers['token'] = self.token
+            kwargs['headers'] = headers
+        
         try:
             self.logger.info(f"Making {method} request to {url}")
             response = self.session.request(
@@ -61,30 +68,77 @@ class BaseAPIClient(ABC):
                 timeout=self.timeout,
                 **kwargs
             )
-            response.raise_for_status()
             
+            # Handle specific error responses from mock APIs
+            if response.status_code in [400, 500]:
+                try:
+                    error_data = response.json()
+                    if "error" in error_data:
+                        errors = parse_api_error_response(error_data)
+                        if errors:
+                            raise APIValidationError(
+                                f"API validation error: {response.status_code}",
+                                errors,
+                                response.status_code
+                            )
+                except ValueError:
+                    # Not JSON, fall through to standard error handling
+                    pass
+            
+            response.raise_for_status()
             return response.json()
             
+        except APIValidationError:
+            # Re-raise our custom validation errors
+            raise
         except requests.exceptions.RequestException as e:
             self.logger.error(f"Request failed: {e}")
             raise
     
     @abstractmethod
-    def get_hosts(self, skip: int = 0, limit: int = 100) -> List[Dict[str, Any]]:
+    def get_hosts(self, skip: int = 0, limit: int = 2) -> List[Dict[str, Any]]:
         """Fetch hosts from the API"""
         pass
     
-    def get_all_hosts(self, batch_size: int = 100, resume_from_last: bool = True) -> List[Dict[str, Any]]:
+    def _validate_and_get_hosts(self, skip: int = 0, limit: int = 2) -> List[Dict[str, Any]]:
+        """
+        Validate parameters and fetch hosts from the API
+        
+        Args:
+            skip: Number of records to skip (0-7)
+            limit: Number of records to fetch (1-2)
+            
+        Returns:
+            List of host dictionaries
+            
+        Raises:
+            APIParameterError: If parameters don't meet constraints
+        """
+        # Validate parameters according to mock API constraints
+        validate_api_parameters(skip, limit)
+        
+        # Call the vendor-specific implementation
+        return self.get_hosts(skip=skip, limit=limit)
+    
+    def get_all_hosts(self, batch_size: int = 2, resume_from_last: bool = True) -> List[Dict[str, Any]]:
         """
         Fetch all hosts using pagination with state management
         
         Args:
-            batch_size: Number of hosts to fetch per batch
+            batch_size: Number of hosts to fetch per batch (constrained to 1-2 for mock APIs)
             resume_from_last: Whether to resume from the last known skip position
             
         Returns:
             List of all hosts fetched
+            
+        Raises:
+            APIParameterError: If batch_size doesn't meet constraints
         """
+        # Validate batch_size for mock API constraints
+        if batch_size not in [1, 2]:
+            self.logger.warning(f"Batch size {batch_size} not allowed by mock API, using 2")
+            batch_size = 2
+        
         all_hosts = []
         
         # Get starting skip position
@@ -98,26 +152,42 @@ class BaseAPIClient(ABC):
         total_fetched = 0
         
         while True:
-            batch = self.get_hosts(skip=skip, limit=batch_size)
-            if not batch:
+            # Check if we've reached the maximum records constraint
+            if skip + batch_size > 7:  # Maximum records constraint
+                self.logger.info(f"Reached maximum records constraint for {self.api_name} (skip={skip}, limit={batch_size})")
                 break
                 
-            all_hosts.extend(batch)
-            batch_size_actual = len(batch)
-            total_fetched += batch_size_actual
-            skip += batch_size_actual
-            
-            # Update pagination state
-            if self.pagination_manager:
-                self.pagination_manager.update_skip(
-                    api_name=self.api_name,
-                    skip=skip,
-                    total_fetched=total_fetched,
-                    batch_size=batch_size_actual
-                )
-            
-            # Rate limiting
-            time.sleep(0.1)
+            try:
+                batch = self._validate_and_get_hosts(skip=skip, limit=batch_size)
+                if not batch:
+                    break
+                    
+                all_hosts.extend(batch)
+                batch_size_actual = len(batch)
+                total_fetched += batch_size_actual
+                skip += batch_size_actual
+                
+                # Update pagination state
+                if self.pagination_manager:
+                    self.pagination_manager.update_skip(
+                        api_name=self.api_name,
+                        skip=skip,
+                        total_fetched=total_fetched,
+                        batch_size=batch_size_actual
+                    )
+                
+                # Rate limiting
+                time.sleep(0.1)
+                
+            except APIParameterError as e:
+                self.logger.error(f"Parameter validation error: {e}")
+                # For parameter validation errors, we should stop pagination
+                break
+            except APIValidationError as e:
+                self.logger.error(f"API validation error: {e}")
+                # For validation errors, we might want to try with different parameters
+                # or stop the pagination
+                break
         
         self.logger.info(f"Fetched {len(all_hosts)} total hosts from {self.api_name}")
         return all_hosts

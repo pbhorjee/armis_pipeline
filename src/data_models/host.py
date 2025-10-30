@@ -27,7 +27,7 @@ class UnifiedHost(BaseModel):
     os_version: str = Field(..., description="Operating system version")
     first_seen: datetime = Field(..., description="First seen timestamp")
     last_seen: datetime = Field(..., description="Last seen timestamp")
-    vendor: str = Field(..., description="Source vendor (qualys/crowdstrike)")
+    vendor: str = Field(..., description="Source vendor (qualys/crowdstrike/tenable)")
     external_ip: Optional[str] = Field(None, description="External IP address")
     cloud_provider: Optional[str] = Field(None, description="Cloud provider")
     instance_id: Optional[str] = Field(None, description="Cloud instance ID")
@@ -67,7 +67,7 @@ class RawHostDict(TypedDict, total=False):
     os_name: str
     os_version: str
     cloud_provider: str
-    vendor: Literal["qualys", "crowdstrike"]
+    vendor: Literal["qualys", "crowdstrike", "tenable"]
     first_seen: datetime
     last_seen: datetime
     status: str
